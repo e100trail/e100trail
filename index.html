@@ -597,7 +597,7 @@
 
   // カウントダウン
   document.getElementById('countdown-days').textContent =
-    Math.ceil((new Date('2030-04-01') - new Date()) / 86400000).toLocaleString()
+    Math.ceil((new Date('2030-04-01T00:00:00+09:00') - new Date()) / 86400000).toLocaleString()
 
   // ── タブ切り替え ──
   function showTab(name, btn) {
