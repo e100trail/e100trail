@@ -477,14 +477,42 @@
       </div>
     </section>
 
-    <!-- 日常の活動（サブ記録） -->
+    <!-- 日常の記録（サブ記録） -->
     <section id="section-daily">
-      <div class="section-title">日常の活動</div>
-      <div class="chart-sub-note">ウォーキングの月別集計（上の年タブに連動）</div>
-      <div class="chart-grid-sub">
-        <div class="chart-box-sub"><h3>ウォーキングの回数</h3><div class="sub-canvas-wrap"><canvas id="chart-walk-count"></canvas></div></div>
-        <div class="chart-box-sub"><h3>ウォーキングの距離 (km)</h3><div class="sub-canvas-wrap"><canvas id="chart-walk-dist"></canvas></div></div>
-        <div class="chart-box-sub"><h3>合計歩数</h3><div class="sub-canvas-wrap"><canvas id="chart-steps"></canvas></div></div>
+      <div class="section-title">日常の記録</div>
+      <div class="pr-grid">
+        <div class="pr-card">
+          <div class="pr-value" id="daily-steps-total">—</div>
+          <div class="pr-unit">歩</div>
+          <div class="pr-label">直近月の合計歩数</div>
+          <div class="pr-meta" id="daily-steps-meta">—</div>
+        </div>
+        <div class="pr-card">
+          <div class="pr-value" id="daily-steps-avg">—</div>
+          <div class="pr-unit">歩</div>
+          <div class="pr-label">1日平均歩数</div>
+          <div class="pr-meta">直近月</div>
+        </div>
+        <div class="pr-card">
+          <div class="pr-value" id="daily-walk-count">—</div>
+          <div class="pr-unit">回</div>
+          <div class="pr-label">ウォーキング回数</div>
+          <div class="pr-meta" id="daily-walk-meta">直近月</div>
+        </div>
+        <div class="pr-card">
+          <div class="pr-value" id="daily-walk-km">—</div>
+          <div class="pr-unit">km</div>
+          <div class="pr-label">ウォーキング距離</div>
+          <div class="pr-meta">直近月</div>
+        </div>
+      </div>
+      <div class="chart-grid" style="margin-top:12px">
+        <div class="chart-box"><h3>月別 合計歩数</h3><div id="chart-daily-steps"></div></div>
+        <div class="chart-box"><h3>月別 ウォーキング距離 (km)</h3><div id="chart-daily-walk"></div></div>
+      </div>
+      <div style="background:white;border:1px solid #e0e0e0;border-radius:8px;padding:16px 20px;margin-top:12px">
+        <div id="daily-monthly"></div>
+        <div style="font-size:11px;color:#999;margin-top:10px">日常の歩数とウォーキングのサブ記録です。サイクリングと、本活動と重なる時間のウォーキングは除いています。</div>
       </div>
     </section>
 
@@ -632,6 +660,7 @@
     ])
     if (fitbitError) console.error('fitbit_monthly', fitbitError)
     FITBIT_MONTHLY = { fitbit_monthly: {} }
+    DAILY_MONTHLY = (fitbitMonthly || []).map(r => ({ month: String(r.month).slice(0,7), count: r.count, days: r.active_days, dist_km: r.dist_km, steps: r.steps }))
     ;(fitbitMonthly || []).forEach(r => { FITBIT_MONTHLY.fitbit_monthly[String(r.month).slice(0,7)] = { count: r.count, days: r.active_days, dist_km: r.dist_km, time_h: r.time_h, steps: r.steps, flights: r.flights, flights_n: r.flights_n } })
     if (error) { console.error(error); return }
     allData = activities || []
@@ -656,6 +685,7 @@
     renderPeriodStats(currentPeriod)
     renderYearTabs()
     renderCharts(currentYear)
+    renderDaily()
     renderGear()
     renderRaceSchedule()
     renderTable(allData)
@@ -1024,32 +1054,45 @@
   }
 
 
-  // 日常の活動（月別集計ビュー参照）
+  // 日常の記録（月別集計ビュー参照・タイル形式）
   let FITBIT_MONTHLY = { fitbit_monthly: {} }
-  let fitbitCharts = []
-  function renderFitbitCharts(year) {
-    fitbitCharts.forEach(c => c.destroy()); fitbitCharts = []
-    const labels = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月']
-    const key = m => `${year}-${String(m+1).padStart(2,'0')}`
-    const fb = m => FITBIT_MONTHLY.fitbit_monthly[key(m)] || {}
-    const mk = (id, datasets, extra) => { const el=document.getElementById(id); if(el) fitbitCharts.push(new Chart(el,{type:'bar',data:{labels,datasets},options:Object.assign({responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{size:10}}}},scales:{x:{ticks:{font:{size:10}}},y:{ticks:{font:{size:10}}}}},extra||{})})) }
-    mk('chart-walk-count',[{label:'回数',data:labels.map((_,m)=>fb(m).count||0),backgroundColor:'#1a4d7a'}])
-    mk('chart-walk-dist',[{label:'距離 km',data:labels.map((_,m)=>fb(m).dist_km||0),backgroundColor:'#2d6a4f'}])
-    const stepsData = labels.map((_,m)=>fb(m).steps||0)
-    const stepsMonths = stepsData.filter(v=>v>0)
-    const stepsAvg = stepsMonths.length ? stepsMonths.reduce((a,b)=>a+b,0)/stepsMonths.length : null
-    const stepsAvgTooltip = stepsAvg == null ? '平均 N歩' : `平均 ${Math.round(stepsAvg).toLocaleString('ja-JP')} 歩`
-    mk('chart-steps',[
-      {label:'合計歩数',data:stepsData,backgroundColor:'#a0522d'},
-      {type:'line',label:'平均 N歩',data:labels.map(()=>stepsAvg),borderColor:'#333',borderDash:[6,4],borderWidth:1.5,pointRadius:0,pointHoverRadius:4,fill:false}
-    ],{
-      interaction:{mode:'index',intersect:false},
-      plugins:{legend:{position:'bottom',labels:{font:{size:10},boxWidth:36,boxHeight:2,usePointStyle:false}},tooltip:{callbacks:{label:item=>item.datasetIndex===1?stepsAvgTooltip:`${item.dataset.label}: ${Math.round(item.parsed.y).toLocaleString('ja-JP')} 歩`}}}
-    })
+  let DAILY_MONTHLY = []
+  function renderDaily() {
+    const rows = DAILY_MONTHLY.filter(r => (r.steps || 0) > 0 || (r.count || 0) > 0)
+    if (!rows.length) return
+    const last = rows[rows.length - 1]
+    const label = m => m.slice(0,4) + '年' + Number(m.slice(5)) + '月'
+    const daysInMonth = m => new Date(Number(m.slice(0,4)), Number(m.slice(5)), 0).getDate()
+    const avg = r => Math.round((r.steps || 0) / daysInMonth(r.month))
+    document.getElementById('daily-steps-total').textContent = (last.steps || 0).toLocaleString()
+    document.getElementById('daily-steps-meta').textContent = label(last.month) + '・' + daysInMonth(last.month) + '日分'
+    document.getElementById('daily-steps-avg').textContent = avg(last).toLocaleString()
+    document.getElementById('daily-walk-count').textContent = last.count || 0
+    document.getElementById('daily-walk-meta').textContent = label(last.month) + '・' + (last.days || 0) + '日'
+    document.getElementById('daily-walk-km').textContent = Number(last.dist_km || 0).toFixed(2)
+    const td = 'style="padding:6px 4px;border-bottom:1px solid #f5f5f5"'
+    const trs = rows.map(d => '<tr><td style="text-align:left;padding:6px 4px;border-bottom:1px solid #f5f5f5">' + label(d.month) + '</td>' +
+      '<td ' + td + '>' + (d.steps || 0).toLocaleString() + ' 歩</td>' +
+      '<td ' + td + '>' + avg(d).toLocaleString() + ' 歩/日</td>' +
+      '<td ' + td + '>' + ((d.count || 0) ? d.count + ' 回' : '—') + '</td>' +
+      '<td ' + td + '>' + ((d.dist_km || 0) ? Number(d.dist_km).toFixed(2) + ' km' : '—') + '</td></tr>').join('')
+    document.getElementById('daily-monthly').innerHTML = '<table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="color:#999;text-align:right"><th style="text-align:left;padding:6px 4px;border-bottom:1px solid #eee">月</th><th style="padding:6px 4px;border-bottom:1px solid #eee">合計歩数</th><th style="padding:6px 4px;border-bottom:1px solid #eee">1日平均</th><th style="padding:6px 4px;border-bottom:1px solid #eee">ウォーキング回数</th><th style="padding:6px 4px;border-bottom:1px solid #eee">ウォーキング距離</th></tr></thead><tbody style="text-align:right">' + trs + '</tbody></table>'
+    function bars(id, vals, color, fmt){
+      const max = Math.max.apply(null, vals.map(v => v || 0))
+      document.getElementById(id).innerHTML = rows.map(function(d, i){
+        const v = vals[i]
+        const w = (!v || !max) ? 0 : Math.round(v / max * 100)
+        return '<div style="display:flex;align-items:center;gap:8px;margin:6px 0;font-size:12px">' +
+          '<span style="width:36px;color:#666">' + Number(d.month.slice(5)) + '月</span>' +
+          '<span style="flex:1;background:#f0f0f0;border-radius:4px;height:16px"><span style="display:block;height:16px;border-radius:4px;background:' + color + ';width:' + w + '%"></span></span>' +
+          '<span style="width:92px;text-align:right">' + (!v ? '—' : fmt(v)) + '</span></div>'
+      }).join('')
+    }
+    bars('chart-daily-steps', rows.map(d => d.steps || 0), '#6aa84f', v => v.toLocaleString() + ' 歩')
+    bars('chart-daily-walk', rows.map(d => Number(d.dist_km || 0)), '#3d85c6', v => v.toFixed(2) + ' km')
   }
 
   function renderCharts(year) {
-    renderFitbitCharts(year)
     const yearData = allData.filter(a => a.date.startsWith(String(year)))
     const labels = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月']
     const opts = {
